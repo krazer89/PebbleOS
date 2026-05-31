@@ -19,6 +19,7 @@
 #include <applib/ui/ui.h>
 #include <pebble/services/notifications/alerts_preferences.h>
 #include <pebble/services/notifications/alerts_preferences_private.h>
+#include <pebble/services/speaker/pcm_hour_beep.h>
 #include <pebble/services/speaker/speaker_service.h>
 #include <pebble/services/vibes/vibe_client.h>
 #include <pebble/services/vibes/vibe_intensity.h>
@@ -37,6 +38,9 @@ typedef enum VibeSettingsRow {
   VibeSettingsRow_Hourly,
   VibeSettingsRow_OnDisconnect,
   VibeSettingsRow_System,
+#endif
+#ifdef CONFIG_SPEAKER
+  VibeSettingsRow_HourlyBeep,
 #endif
   VibeSettingsRow_Count,
 } VibeSettingsRow;
@@ -133,6 +137,16 @@ static void prv_draw_row_cb(SettingsCallbacks *context, GContext *ctx, const Lay
       break;
     }
 #endif
+#ifdef CONFIG_SPEAKER
+    case VibeSettingsRow_HourlyBeep: {
+      title = pbl_i18n_noop("Hourly Beep");
+      subtitle =
+          alerts_preferences_get_hourly_beep_enabled() ? pbl_i18n_noop("On") : pbl_i18n_noop("Off");
+      menu_cell_basic_draw(ctx, cell_layer, pbl_i18n_get(title, data), pbl_i18n_get(subtitle, data),
+                           nullptr);
+      return;
+    }
+#endif
     default: {
       pbl_panic();
     }
@@ -192,6 +206,12 @@ static void prv_selection_changed_cb(SettingsCallbacks *context, uint16_t new_ro
       // Just return because the remainder of this function only applies to vibe scores
       return;
     }
+#ifdef CONFIG_SPEAKER
+    case VibeSettingsRow_HourlyBeep: {
+      // Don't play beep preview when scrolling
+      return;
+    }
+#endif
     default:
       pbl_panic();
   }
@@ -372,6 +392,17 @@ static void prv_select_click_cb(SettingsCallbacks *context, uint16_t row) {
     }
     case VibeSettingsRow_System: {
       prv_intensity_menu_push(prv_row_title(row));
+      return;
+    }
+#endif
+#ifdef CONFIG_SPEAKER
+    case VibeSettingsRow_HourlyBeep: {
+      const bool new_enabled = !alerts_preferences_get_hourly_beep_enabled();
+      alerts_preferences_set_hourly_beep_enabled(new_enabled);
+      settings_menu_mark_dirty(SettingsMenuItemVibrations);
+      if (new_enabled && !do_not_disturb_is_active() && !speaker_service_is_muted()) {
+        speaker_service_play_hour_beep();
+      }
       return;
     }
 #endif

@@ -35,6 +35,8 @@
 #include <pebble/services/notifications/alerts.h>
 #include <pebble/services/notifications/alerts_preferences_private.h>
 #include <pebble/services/notifications/do_not_disturb.h>
+#include <pebble/services/speaker/pcm_hour_beep.h>
+#include <pebble/services/speaker/speaker_service.h>
 #include <pebble/services/vibes/vibe_client.h>
 #include <pebble/services/vibes/vibe_score.h>
 #endif
@@ -443,6 +445,13 @@ PBL_T_STATIC void prv_watch_dst(struct pbl_work *work) {
       vibe_score_do_vibe(score);
       vibe_score_destroy(score);
     }
+    #ifdef CONFIG_SPEAKER
+      //TODO: This should probably only play when the watchface or a system app
+      //      is in foreground (health, timeline, launcher, settings, notifications)
+      if (alerts_preferences_get_hourly_beep_enabled() && !speaker_service_is_muted()) {
+        speaker_service_play_hour_beep();
+      }
+    #endif
   }
 #endif
 
