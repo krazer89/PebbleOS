@@ -8,4 +8,5 @@ pbl_library_sources(
   speaker_service.c
   speaker_syscalls.c
   track_player.c
+  pcm_hour_beep.c
 )

@@ -451,6 +451,17 @@
       "type": "pdc",
       "name": "MENU_ICON_HEALTH",
       "file": "base/images/menu_icon_health.svg"
+    },
+    {
+      "type": "raw",
+      "name": "AS7000_FW_IMAGE",
+      "file": "../third_party/nonfree/pebbleos-nonfree/as7000/as7000_fw_image.bin",
+      "builtin": true
+    },
+    {
+      "type": "raw",
+      "name": "HOUR_BEEP_PCM",
+      "file": "base/audio/pcm_hour_beep.raw"
     }
   ]
 }

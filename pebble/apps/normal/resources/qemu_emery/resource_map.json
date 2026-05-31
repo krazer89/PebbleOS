@@ -389,6 +389,11 @@
         "override with a 0-byte stub on this rect board. Entry merged BY NAME so",
         "resource ids (incl. the weather app's pinned 492-514) are unchanged."
       ]
+    },
+    {
+      "type": "raw",
+      "name": "HOUR_BEEP_PCM",
+      "file": "base/audio/pcm_hour_beep.raw"
     }
   ]
 }
