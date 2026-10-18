@@ -459,7 +459,7 @@
     {
       "type": "raw",
       "name": "HOUR_BEEP_PCM",
-      "file": "normal/base/pcm_hour_beep.raw"
+      "file": "normal/base/audio/pcm_hour_beep.raw"
     }
   ]
 }

@@ -1,60 +1,67 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 
 #include <pebble/services/speaker/pcm_hour_beep.h>
-#include <pebble/services/speaker/speaker_service.h>
-#include "resource/resource.h"
-#include "resource/resource_ids.auto.h"
-
-#include <syscall/syscall.h>
 
 #ifdef CONFIG_SPEAKER
 
-static const size_t HOUR_BEEP_CHUNK_SIZE = 1024;
-static const uint8_t HOUR_BEEP_VOLUME = 20;
-static const uint32_t HOUR_BEEP_RETRY_DELAY_MS = 1;
+#include <pbl/logging/logging.h>
+#include <pbl/util/math.h>
 
-static const uint8_t *s_hour_beep_pcm = NULL;
-static size_t s_hour_beep_pcm_size = 0;
+#include <pebble/services/speaker/limits.h>
+#include <pebble/services/speaker/note_sequence.h>
+#include <pebble/services/speaker/speaker_service.h>
+#include <pebble/services/speaker/track.h>
+#include <resource/resource.h>
+#include <resource/resource_ids.auto.h>
 
-static bool prv_fill_stream(const uint8_t *data, size_t total_bytes, size_t *offset) {
-  while (*offset < total_bytes) {
-    size_t remaining = total_bytes - *offset;
-    size_t to_write = (remaining > HOUR_BEEP_CHUNK_SIZE) ? HOUR_BEEP_CHUNK_SIZE : remaining;
-    uint32_t written = speaker_service_stream_write(data + *offset, (uint32_t)to_write);
+#define HOUR_BEEP_SAMPLE_RATE_HZ   16000U
+#define HOUR_BEEP_PCM_BYTES_PER_MS (HOUR_BEEP_SAMPLE_RATE_HZ * sizeof(int16_t) / 1000U)
+#define HOUR_BEEP_BASE_NOTE        60U
+#define HOUR_BEEP_VOLUME           20U
 
-    if (written == 0) {
-      return false;
-    }
-
-    *offset += written;
-  }
-
-  return true;
-}
+PBL_LOG_MODULE_DEFINE(service_speaker_hour_beep, CONFIG_SERVICE_SPEAKER_LOG_LEVEL);
 
 bool speaker_service_play_hour_beep(void) {
-  if (s_hour_beep_pcm == NULL) {
-    size_t num_bytes = 0;
-    const uint8_t *data =
-        resource_get_readonly_bytes(SYSTEM_APP, RESOURCE_ID_HOUR_BEEP_PCM, &num_bytes, true);
-    if (data == NULL || num_bytes == 0 || (num_bytes % sizeof(int16_t)) != 0) {
-      return false;
-    }
-    s_hour_beep_pcm = data;
-    s_hour_beep_pcm_size = num_bytes;
-  }
-
-  if (!speaker_service_stream_open(SpeakerPriorityNotification, HOUR_BEEP_VOLUME,
-                                   SpeakerPcmFormat_16kHz_16bit)) {
+  size_t sample_size = 0;
+  const uint8_t *sample_data =
+      resource_get_readonly_bytes(SYSTEM_APP, RESOURCE_ID_HOUR_BEEP_PCM, &sample_size);
+  if (sample_data == nullptr || sample_size == 0 || (sample_size % sizeof(int16_t)) != 0 ||
+      sample_size > SPEAKER_MAX_SAMPLE_BYTES_TOTAL) {
+    PBL_LOG_ERR("Hourly beep PCM resource is missing or invalid");
     return false;
   }
 
-  size_t offset = 0;
-  while (!prv_fill_stream(s_hour_beep_pcm, s_hour_beep_pcm_size, &offset)) {
-    sys_psleep(HOUR_BEEP_RETRY_DELAY_MS);
-  }
+  const uint32_t duration_ms = PBL_DIV_ROUND_UP(sample_size, HOUR_BEEP_PCM_BYTES_PER_MS);
 
-  speaker_service_stream_close();
-  return true;
+  SpeakerNote note = {
+    .midi_note = HOUR_BEEP_BASE_NOTE,
+    .duration_ms = (uint16_t)duration_ms,
+    .waveform = SpeakerWaveformSine,
+    .velocity = 0,
+    .reserved = 0,
+  };
+
+  SpeakerSample sample = {
+    .data = sample_data,
+    .num_bytes = (uint32_t)sample_size,
+    .format = SpeakerPcmFormat_16kHz_16bit,
+    .base_midi_note = HOUR_BEEP_BASE_NOTE,
+    .loop = false,
+  };
+
+  SpeakerTrack track = {
+    .notes = &note,
+    .num_notes = 1,
+    .sample = &sample,
+  };
+
+  return speaker_service_play_tracks(&track, 1, SpeakerPriorityNotification, HOUR_BEEP_VOLUME);
 }
-#endif
+
+#else // !CONFIG_SPEAKER
+
+bool speaker_service_play_hour_beep(void) {
+  return false;
+}
+
+#endif // CONFIG_SPEAKER
